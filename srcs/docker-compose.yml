@@ -1,0 +1,72 @@
+services:
+
+  mariadb:
+    image: mariadb:user
+    container_name: mariadb
+    build: ./requirements/mariadb/
+    env_file:
+      - .env
+    volumes:
+      - mariadb:/var/lib/mysql
+    expose: 
+      - "3306"
+    networks:
+      - inception
+    restart: always
+    healthcheck:
+      test: ["CMD", "sh", "-c", "mysqladmin ping -h localhost -u root -p$SQL_ROOT_PWD"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  nginx:
+    image: nginx:user
+    container_name: nginx
+    build: ./requirements/nginx/
+    ports:
+      - "443:443"
+    depends_on:
+      - wordpress
+    volumes:
+      - wordpress:/var/www/wordpress
+    networks:
+      - inception
+    restart: always
+
+  wordpress:
+    image: wordpress:user
+    container_name: wordpress
+    build: ./requirements/wordpress/
+    env_file:
+      - .env
+    volumes:
+      - wordpress:/var/www/wordpress
+    expose:
+      - "9000"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - inception
+    restart: always
+
+volumes:
+  mariadb:
+    name: mariadb
+    driver: local
+    driver_opts:
+      device: /home/cmaubert/data/mariadb
+      o: bind # fonction de montage linux
+      type: none
+  wordpress:
+    name: wordpress
+    driver: local
+    driver_opts:
+      device: /home/cmaubert/data/wordpress
+      o: bind 
+      type: none
+    
+networks:
+  inception:
+    name: inception
